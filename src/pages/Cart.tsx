@@ -1,105 +1,150 @@
-import { Minus, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useCart } from '../cart'
+import { MAX_LINE_QUANTITY, useCart } from '../cart'
+import { useCatalog } from '../data/catalog'
 import { useTranslation } from '../i18n'
+import { useAuth } from '../lib/auth'
 import { formatCurrency } from '../utils/formatCurrency'
+import { hideBroken } from '../utils/image'
+import { productName } from '../utils/productText'
 
 export default function Cart() {
-  const { items, updateQuantity, removeItem, total } = useCart()
-  const { t, locale } = useTranslation()
+  const cart = useCart()
+  const { findById } = useCatalog()
+  const { user } = useAuth()
+  const { t, locale, dir } = useTranslation()
+  const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight
 
-  if (items.length === 0) {
+  // Show the live catalog price and stock, not the copy saved in the cart.
+  const lines = cart.items.map((item) => {
+    const product = findById(item.product.id) ?? item.product
+    const image = product.colors.find((color) => color.name === item.color)?.image ?? product.image
+    return { ...item, product, image }
+  })
+  const total = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0)
+  const blocked = lines.some((line) => line.product.soldOut)
+
+  if (lines.length === 0) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-20 text-center">
-        <h1 className="font-serif text-4xl">{t('cart.emptyTitle')}</h1>
-        <p className="mt-3 text-muted">{t('cart.emptyBody')}</p>
-        <Link
-          to="/products"
-          className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-sm text-paper"
-        >
-          {t('cart.continueShopping')}
-        </Link>
+      <section className="container-x py-20">
+        <div className="card mx-auto flex max-w-md flex-col items-center px-6 py-14 text-center">
+          <span className="grid size-16 place-items-center rounded-2xl bg-accent-soft text-accent">
+            <ShoppingBag size={28} />
+          </span>
+          <h1 className="mt-5 text-xl font-bold">{t('cart.emptyTitle')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('cart.emptyBody')}</p>
+          <Link to="/products" className="btn btn-primary mt-6">
+            {t('cart.continueShopping')}
+          </Link>
+        </div>
       </section>
     )
   }
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-12 md:px-6">
-      <h1 className="font-serif text-4xl">{t('cart.title')}</h1>
-      <ul className="mt-8 divide-y divide-sand">
-        {items.map((item) => (
-          <li
-            key={`${item.product.id}-${item.size}`}
-            className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center"
-          >
-            <img
-              src={item.product.image}
-              alt=""
-              className="h-28 w-24 rounded-2xl object-cover"
-            />
-            <div className="flex-1">
-              <p className="font-serif text-xl">
-                {t(`catalog.${item.product.id}.name`)}
-              </p>
-              <p className="text-sm text-muted">
-                {t('cart.size', { size: item.size })}
-              </p>
-              <p className="mt-1 text-sm">
-                {formatCurrency(item.product.price, locale)}
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                className="rounded-full border border-sand p-2"
-                onClick={() =>
-                  updateQuantity(
-                    item.product.id,
-                    item.size,
-                    item.quantity - 1,
-                  )
-                }
-                aria-label={t('cart.decreaseQuantity')}
-              >
-                <Minus size={14} />
-              </button>
-              <span className="w-6 text-center text-sm">{item.quantity}</span>
-              <button
-                type="button"
-                className="rounded-full border border-sand p-2"
-                onClick={() =>
-                  updateQuantity(
-                    item.product.id,
-                    item.size,
-                    item.quantity + 1,
-                  )
-                }
-                aria-label={t('cart.increaseQuantity')}
-              >
-                <Plus size={14} />
-              </button>
-              <button
-                type="button"
-                className="rounded-full p-2 text-muted hover:text-ink"
-                onClick={() => removeItem(item.product.id, item.size)}
-                aria-label={t('cart.removeItem')}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-8 flex items-center justify-between border-t border-sand pt-6">
-        <p className="text-muted">{t('cart.subtotal')}</p>
-        <p className="font-serif text-3xl">{formatCurrency(total, locale)}</p>
+    <section className="container-x py-8 md:py-12">
+      <div className="mb-6 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('cart.title')}</h1>
+          <p className="tabular mt-1 text-sm text-muted">{t('cart.items', { count: cart.count })}</p>
+        </div>
+        <Link to="/products" className="text-sm font-semibold text-accent hover:underline">
+          {t('cart.continueShopping')}
+        </Link>
       </div>
-      <Link
-        to="/checkout"
-        className="mt-6 inline-flex rounded-full bg-ink px-6 py-3 text-sm text-paper"
-      >
-        {t('cart.checkout')}
-      </Link>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+        <ul className="card divide-y divide-line">
+          {lines.map((line) => {
+            const name = productName(line.product, locale, t)
+            return (
+              <li key={line.key} className="flex gap-4 p-4 md:p-5">
+                <Link to={`/products/${line.product.id}`} className="shrink-0 overflow-hidden rounded-xl bg-sand">
+                  <img onError={hideBroken} src={line.image} alt="" className="h-28 w-22 object-cover md:h-32 md:w-26" />
+                </Link>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link to={`/products/${line.product.id}`} className="line-clamp-2 font-semibold hover:text-accent">
+                        {name}
+                      </Link>
+                      <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted">
+                        {line.color ? <span>{t('cart.color')}: {line.color}</span> : null}
+                        {line.size ? <span>{t('cart.size')}: {line.size}</span> : null}
+                      </p>
+                    </div>
+                    <p className="tabular shrink-0 font-bold">{formatCurrency(line.product.price * line.quantity, locale)}</p>
+                  </div>
+
+                  {line.product.soldOut ? (
+                    <p className="mt-2 rounded-lg bg-danger-soft px-2.5 py-1.5 text-xs text-danger">{t('cart.soldOut')}</p>
+                  ) : null}
+
+                  <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                    <div className="inline-flex items-center rounded-xl border border-line-strong bg-white">
+                      <button
+                        type="button"
+                        onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
+                        aria-label={t('cart.decrease')}
+                        className="grid size-9 place-items-center text-ink-2 hover:text-ink"
+                      >
+                        <Minus size={15} />
+                      </button>
+                      <span className="tabular w-8 text-center text-sm font-semibold">{line.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
+                        disabled={line.quantity >= MAX_LINE_QUANTITY}
+                        aria-label={t('cart.increase')}
+                        className="grid size-9 place-items-center text-ink-2 hover:text-ink disabled:opacity-40"
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => cart.remove(line.key)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted transition hover:bg-danger-soft hover:text-danger"
+                    >
+                      <Trash2 size={15} /> {t('cart.remove')}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+
+        <aside className="card p-5 lg:sticky lg:top-24">
+          <h2 className="font-semibold">{t('cart.summary')}</h2>
+          <dl className="mt-4 space-y-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted">{t('cart.subtotal')}</dt>
+              <dd className="tabular font-medium">{formatCurrency(total, locale)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">{t('cart.shipping')}</dt>
+              <dd className="text-muted">{t('cart.shippingNote')}</dd>
+            </div>
+            <div className="flex justify-between border-t border-line pt-3 text-base">
+              <dt className="font-semibold">{t('cart.total')}</dt>
+              <dd className="tabular font-bold">{formatCurrency(total, locale)}</dd>
+            </div>
+          </dl>
+          {blocked ? (
+            <button type="button" disabled className="btn btn-primary mt-5 h-12 w-full">
+              {t('cart.checkout')}
+            </button>
+          ) : (
+            <Link to={user ? '/checkout' : '/account/login?next=/checkout'} className="btn btn-primary mt-5 h-12 w-full">
+              {user ? t('cart.checkout') : t('cart.signInToCheckout')} <Arrow size={16} />
+            </Link>
+          )}
+          <p className="mt-3 text-center text-xs text-muted">
+            {user ? t('checkout.payOnDelivery') : t('cart.accountRequired')}
+          </p>
+        </aside>
+      </div>
     </section>
   )
 }

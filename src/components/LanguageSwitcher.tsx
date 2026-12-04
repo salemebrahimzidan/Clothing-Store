@@ -1,41 +1,24 @@
 import { useTranslation, type Locale } from '../i18n'
 
-const languages: Locale[] = ['en', 'ar']
+const languages: Locale[] = ['ar', 'en']
 
-type LanguageSwitcherProps = {
-  className?: string
-}
-
-export default function LanguageSwitcher({
-  className = '',
-}: LanguageSwitcherProps) {
+export default function LanguageSwitcher({ className = '' }: { className?: string }) {
   const { t, locale, setLocale } = useTranslation()
 
   return (
-    <div
-      className={`inline-flex items-center gap-0.5 rounded-full border border-sand bg-sand p-1 ${className}`}
-      role="group"
-      aria-label={t('lang.switchTo')}
-    >
-      {languages.map((code) => {
-        const active = locale === code
-
-        return (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setLocale(code)}
-            aria-pressed={active}
-            className={
-              active
-                ? 'rounded-full bg-clay px-3 py-1.5 text-xs font-medium text-paper'
-                : 'rounded-full px-3 py-1.5 text-xs text-muted transition hover:bg-paper hover:text-ink'
-            }
-          >
-            {t(`lang.${code}`)}
-          </button>
-        )
-      })}
+    <div className={`segmented ${className}`} role="group" aria-label={t('lang.switchTo')}>
+      {languages.map((code) => (
+        <button
+          key={code}
+          type="button"
+          onClick={() => setLocale(code)}
+          aria-pressed={locale === code}
+          className="!px-2.5 !py-1 !text-xs"
+        >
+          {code === 'ar' ? 'ع' : 'EN'}
+          <span className="sr-only">{t(`lang.${code}`)}</span>
+        </button>
+      ))}
     </div>
   )
 }
