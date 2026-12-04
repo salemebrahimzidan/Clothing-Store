@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Shirt } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from '../i18n'
 import { createWhatsAppOrderUrl } from '../utils/whatsapp'
@@ -50,7 +51,7 @@ const icons = {
 export default function Footer() {
   const { t } = useTranslation()
 
-  const links = [
+  const shopLinks = [
     { to: '/products', label: t('footer.allProducts') },
     { to: '/products?category=Women', label: t('categories.Women') },
     { to: '/products?category=Men', label: t('categories.Men') },
@@ -58,70 +59,64 @@ export default function Footer() {
   ]
 
   const socials = [
-    {
-      id: 'whatsapp' as const,
-      href: createWhatsAppOrderUrl(t('whatsapp.generalMessage')),
-      label: t('footer.whatsapp'),
-      className: 'bg-[#25D366] text-white hover:bg-[#1ebe57]',
-    },
-    {
-      id: 'instagram' as const,
-      href: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/',
-      label: t('footer.instagram'),
-      className:
-        'bg-gradient-to-br from-[#F58529] via-[#E1306C] to-[#833AB4] text-white hover:brightness-110',
-    },
-    {
-      id: 'facebook' as const,
-      href: import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/',
-      label: t('footer.facebook'),
-      className: 'bg-[#1877F2] text-white hover:bg-[#166fe5]',
-    },
-    {
-      id: 'tiktok' as const,
-      href: import.meta.env.VITE_TIKTOK_URL || 'https://www.tiktok.com/',
-      label: t('footer.tiktok'),
-      className: 'bg-ink text-paper hover:bg-ink/90',
-    },
+    { id: 'whatsapp' as const, href: createWhatsAppOrderUrl(t('whatsapp.generalMessage')), label: t('footer.whatsapp') },
+    { id: 'instagram' as const, href: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/', label: t('footer.instagram') },
+    { id: 'facebook' as const, href: import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/', label: t('footer.facebook') },
+    { id: 'tiktok' as const, href: import.meta.env.VITE_TIKTOK_URL || 'https://www.tiktok.com/', label: t('footer.tiktok') },
   ]
 
   return (
-    <footer id="site-footer" className="mt-auto border-t border-sand bg-sand/40">
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-7 md:px-6">
-        <nav className="flex flex-wrap items-center justify-center gap-2">
-          {links.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="rounded-full bg-paper px-3.5 py-1.5 text-xs text-ink transition hover:bg-clay hover:text-paper"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          {socials.map((social) => (
-            <a
-              key={social.id}
-              href={social.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={social.label}
-              title={social.label}
-              className={`inline-flex size-10 items-center justify-center rounded-full transition ${social.className}`}
-            >
-              {icons[social.id]}
-            </a>
-          ))}
+    <footer id="site-footer" className="mt-auto border-t border-line bg-white">
+      <div className="container-x grid gap-10 py-12 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="max-w-sm">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-xl bg-accent text-white">
+              <Shirt size={18} strokeWidth={2.2} />
+            </span>
+            <span className="text-[15px] font-bold tracking-tight">{t('brand')}</span>
+          </Link>
+          <p className="mt-4 text-sm leading-relaxed text-muted">{t('footer.tagline')}</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{t('footer.onlineOnly')}</p>
         </div>
 
-        <p className="text-center text-xs text-muted">{t('footer.onlineOnly')}</p>
+        <div>
+          <h2 className="text-sm font-semibold">{t('footer.shop')}</h2>
+          <ul className="mt-4 space-y-2.5">
+            {shopLinks.map((link) => (
+              <li key={link.to}>
+                <Link to={link.to} className="text-sm text-muted transition hover:text-ink">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="text-sm font-semibold">{t('footer.follow')}</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {socials.map((social) => (
+              <a
+                key={social.id}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={social.label}
+                title={social.label}
+                className="grid size-10 place-items-center rounded-xl border border-line bg-white text-ink-2 transition hover:border-accent hover:bg-accent-soft hover:text-accent"
+              >
+                {icons[social.id]}
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <p className="border-t border-sand px-4 py-3 text-center text-[11px] text-muted">
-        © {new Date().getFullYear()} {t('brand')}. {t('footer.rights')}
-      </p>
+      <div className="border-t border-line">
+        <p className="container-x py-5 text-xs text-muted">
+          © {new Date().getFullYear()} {t('brand')}. {t('footer.rights')}
+        </p>
+      </div>
     </footer>
   )
 }

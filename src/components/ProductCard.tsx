@@ -1,13 +1,11 @@
-import { ArrowRight, Heart, MessageCircle } from 'lucide-react'
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { ArrowUpRight, Heart } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { hideBroken } from '../utils/image'
 import { useTranslation } from '../i18n'
 import type { Product } from '../types/product'
 import { formatCurrency } from '../utils/formatCurrency'
-import {
-  buildWhatsAppOrderMessage,
-  openWhatsAppOrder,
-} from '../utils/whatsapp'
+import { productName } from '../utils/productText'
 import { useWishlist } from '../wishlist'
 
 type ProductCardProps = {
@@ -15,206 +13,111 @@ type ProductCardProps = {
   index?: number
 }
 
-type Badge = { key: string; label: string; tone: 'accent' | 'neutral' }
-
-function getBadges(product: Product, t: (key: string) => string): Badge[] {
-  const badges: Badge[] = []
-  if (product.featured) {
-    badges.push({ key: 'featured', label: t('product.featuredBadge'), tone: 'accent' })
-  }
-  return badges
-}
-
 export default function ProductCard({ product, index = 0 }: ProductCardProps) {
   const { t, locale } = useTranslation()
   const wishlist = useWishlist()
-  const mediaRef = useRef<HTMLDivElement>(null)
-  const frame = useRef(0)
-
-  const name = t(`catalog.${product.id}.name`)
+  const name = productName(product, locale, t)
   const productUrl = `/products/${product.id}`
   const [activeColor, setActiveColor] = useState(product.colors[0]?.name ?? '')
   const [previewColor, setPreviewColor] = useState<string | null>(null)
-  const [burst, setBurst] = useState(0)
 
   const saved = wishlist.has(product.id)
   const shownColor = previewColor ?? activeColor
-  const selectedColor = product.colors.find((item) => item.name === activeColor)
-  const displayImage = selectedColor?.image ?? product.image
   const images =
     product.colors.length > 0
       ? product.colors.map((color) => ({ key: color.name, src: color.image }))
       : [{ key: '', src: product.image }]
-  const badges = getBadges(product, t)
-  const wishLabel = saved
-    ? t('product.removeFromWishlist')
-    : t('product.addToWishlist')
-
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse') return
-    const node = mediaRef.current
-    if (!node) return
-    const rect = node.getBoundingClientRect()
-    const x = (event.clientX - rect.left) / rect.width - 0.5
-    const y = (event.clientY - rect.top) / rect.height - 0.5
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => {
-      node.style.setProperty('--px', x.toFixed(3))
-      node.style.setProperty('--py', y.toFixed(3))
-    })
-  }
-
-  function handlePointerLeave() {
-    cancelAnimationFrame(frame.current)
-    mediaRef.current?.style.setProperty('--px', '0')
-    mediaRef.current?.style.setProperty('--py', '0')
-  }
-
-  function handleWishlist() {
-    if (!saved) setBurst((value) => value + 1)
-    wishlist.toggle(product.id)
-  }
-
-  function handleWhatsApp() {
-    openWhatsAppOrder(
-      buildWhatsAppOrderMessage({
-        productName: name,
-        price: product.price,
-        color: selectedColor?.name,
-        imageUrl: displayImage,
-      }),
-    )
-  }
+  const wishLabel = saved ? t('product.removeFromWishlist') : t('product.addToWishlist')
+  const extraColors = Math.max(0, product.colors.length - 5)
 
   return (
     <article
-      className="pcard"
+      className="pcard group"
+      data-sold-out={product.soldOut || undefined}
       style={{ '--i': Math.min(index, 11) } as CSSProperties}
       aria-labelledby={`pcard-${product.id}`}
     >
-      <div
-        ref={mediaRef}
-        className="pcard__media"
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-      >
-        <Link
-          to={productUrl}
-          className="pcard__image-link"
-          tabIndex={-1}
-          aria-hidden
-        >
-          <div className="pcard__image-stack">
-            {images.map((image) => (
-              <img
-                key={image.key}
-                src={image.src}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="pcard__image"
-                data-visible={images.length === 1 || image.key === shownColor}
-              />
-            ))}
-          </div>
-          <span className="pcard__overlay" />
+      <div className="pcard__media">
+        <Link to={productUrl} tabIndex={-1} aria-hidden className="absolute inset-0">
+          {images.map((image) => (
+            <img onError={hideBroken}
+              key={image.key}
+              src={image.src}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="pcard__image"
+              data-visible={images.length === 1 || image.key === shownColor}
+            />
+          ))}
         </Link>
 
-        {badges.length > 0 ? (
-          <ul className="pcard__badges">
-            {badges.map((badge) => (
-              <li key={badge.key} className="pcard__badge" data-tone={badge.tone}>
-                {badge.label}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start gap-1.5">
+          {product.soldOut ? <span className="badge badge-dark">{t('product.soldOutBadge')}</span> : null}
+          {product.featured ? <span className="badge badge-accent">{t('product.featuredBadge')}</span> : null}
+        </div>
 
         <button
           type="button"
-          onClick={handleWishlist}
+          onClick={() => wishlist.toggle(product.id)}
           aria-pressed={saved}
           aria-label={`${wishLabel}: ${name}`}
           title={wishLabel}
-          className="pcard__wish"
-          data-saved={saved}
+          className={`absolute end-3 top-3 grid size-9 place-items-center rounded-full border bg-white/90 backdrop-blur transition hover:scale-105 ${
+            saved ? 'border-rose-200 text-rose-500' : 'border-white/60 text-ink-2 hover:text-rose-500'
+          }`}
         >
-          <Heart key={burst} className="pcard__wish-icon" strokeWidth={1.75} />
+          <Heart size={16} strokeWidth={2} fill={saved ? 'currentColor' : 'none'} />
         </button>
+
+        <Link
+          to={productUrl}
+          tabIndex={-1}
+          aria-hidden
+          className="absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center gap-1.5 rounded-xl bg-white/95 py-2.5 text-sm font-semibold text-ink opacity-0 shadow-lg backdrop-blur transition group-hover:translate-y-0 group-hover:opacity-100 md:flex"
+        >
+          {t('product.viewProduct')}
+          <ArrowUpRight size={15} className="rtl:-scale-x-100" />
+        </Link>
       </div>
 
-      <div className="pcard__body">
-        <p className="pcard__category">{t(`categories.${product.category}`)}</p>
-
-        <div className="pcard__heading">
-          <h3 id={`pcard-${product.id}`} className="pcard__title">
-            <Link to={productUrl} className="pcard__title-link">
-              {name}
-            </Link>
-          </h3>
-          <p className="pcard__price">{formatCurrency(product.price, locale)}</p>
-        </div>
-
-        {product.colors.length > 0 ? (
-          <div className="pcard__colors">
+      <div className="flex flex-1 flex-col gap-2 p-3.5 md:p-4">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
+          <span>{t(`categories.${product.category}`)}</span>
+          {product.colors.length > 0 ? (
             <div
               role="group"
               aria-label={`${t('product.color')}: ${name}`}
-              className="pcard__swatches"
+              className="flex items-center gap-1.5"
               onMouseLeave={() => setPreviewColor(null)}
             >
-              {product.colors.map((option) => {
-                const active = activeColor === option.name
-                return (
-                  <button
-                    key={option.name}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={option.name}
-                    title={option.name}
-                    onClick={() => setActiveColor(option.name)}
-                    onMouseEnter={() => setPreviewColor(option.name)}
-                    onFocus={() => setPreviewColor(option.name)}
-                    onBlur={() => setPreviewColor(null)}
-                    className="pcard__swatch"
-                    style={{ '--swatch': option.hex } as CSSProperties}
-                  >
-                    <img
-                      src={option.image}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="pcard__swatch-img"
-                    />
-                  </button>
-                )
-              })}
+              {product.colors.slice(0, 5).map((option) => (
+                <button
+                  key={option.name}
+                  type="button"
+                  aria-pressed={activeColor === option.name}
+                  aria-label={option.name}
+                  title={option.name}
+                  onClick={() => setActiveColor(option.name)}
+                  onMouseEnter={() => setPreviewColor(option.name)}
+                  onFocus={() => setPreviewColor(option.name)}
+                  onBlur={() => setPreviewColor(null)}
+                  className="swatch !size-3.5"
+                  style={{ backgroundColor: option.hex || '#e2e8f0' }}
+                />
+              ))}
+              {extraColors ? <span className="tabular">+{extraColors}</span> : null}
             </div>
-            <span className="pcard__color-name" aria-live="polite">
-              {shownColor}
-            </span>
-          </div>
-        ) : null}
-
-        <div className="pcard__actions">
-          <button
-            type="button"
-            onClick={handleWhatsApp}
-            className="pcard__btn pcard__btn--whatsapp"
-            aria-label={`${t('product.orderWhatsApp')}: ${name}`}
-          >
-            <MessageCircle className="pcard__btn-icon" strokeWidth={2} />
-            <span className="truncate">{t('product.orderWhatsApp')}</span>
-          </button>
-          <Link
-            to={productUrl}
-            className="pcard__btn pcard__btn--view"
-            aria-label={`${t('product.viewProduct')}: ${name}`}
-          >
-            <span className="truncate">{t('product.viewProduct')}</span>
-            <ArrowRight className="pcard__btn-icon pcard__arrow" strokeWidth={2} />
-          </Link>
+          ) : null}
         </div>
+
+        <h3 id={`pcard-${product.id}`} className="line-clamp-2 text-sm font-semibold leading-snug md:text-[15px]">
+          <Link to={productUrl} className="transition hover:text-accent">
+            {name}
+          </Link>
+        </h3>
+
+        <p className="tabular mt-auto text-[15px] font-bold md:text-base">{formatCurrency(product.price, locale)}</p>
       </div>
     </article>
   )
