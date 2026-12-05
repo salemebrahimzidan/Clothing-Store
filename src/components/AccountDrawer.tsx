@@ -4,9 +4,9 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useCart } from '../cart'
 import { useTranslation } from '../i18n'
+import GovernorateSelect, { matchGovernorate } from './GovernorateSelect'
+import districts from '../data/districts.json'
 import { saveDetails, signOut, useAuth, type CustomerDetails } from '../lib/auth'
-import AddressSearch from './AddressSearch'
-import LocationPicker, { type PickedLocation } from './LocationPicker'
 
 type Props = { open: boolean; onClose: () => void }
 
@@ -118,7 +118,7 @@ export default function AccountDrawer({ open, onClose }: Props) {
                 {details.city || details.address ? (
                   <p className="flex items-start gap-2">
                     <MapPin size={14} className="mt-0.5 shrink-0 text-subtle" />
-                    <span className="line-clamp-2">{[details.address, details.city].filter(Boolean).join("، ")}</span>
+                    <span className="line-clamp-2">{[details.address, details.district, details.city].filter(Boolean).join("، ")}</span>
                   </p>
                 ) : null}
               </div>
@@ -184,13 +184,16 @@ export default function AccountDrawer({ open, onClose }: Props) {
 
 type FormProps = { details: CustomerDetails; onDone: () => void }
 
+const districtLists = districts as Record<string, string[]>
+
 function DetailsForm({ details, onDone }: FormProps) {
-  const { t, locale } = useTranslation()
-  const [pin, setPin] = useState<PickedLocation | null>(details.lat && details.lng ? { lat: details.lat, lng: details.lng } : null)
+  const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  const cityRef = useRef<HTMLInputElement>(null)
-  const addressRef = useRef<HTMLInputElement>(null)
+  const [governorate, setGovernorate] = useState(matchGovernorate(details.city))
+  const list = districtLists[governorate] ?? []
+  const savedDistrict = governorate === matchGovernorate(details.city) ? details.district?.trim() ?? "" : ""
+  const districtOptions = savedDistrict && !list.includes(savedDistrict) ? [savedDistrict, ...list] : list
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -203,9 +206,8 @@ function DetailsForm({ details, onDone }: FormProps) {
       phone: field("phone"),
       phone2: field("phone2"),
       city: field("city"),
+      district: field("district"),
       address: field("address"),
-      lat: pin?.lat,
-      lng: pin?.lng,
     })
     setSaving(false)
     if (ok) onDone()
@@ -229,30 +231,25 @@ function DetailsForm({ details, onDone }: FormProps) {
         </label>
 
         <div className="space-y-3 border-t border-line pt-4">
-          <LocationPicker
-            label={t("drawer.defaultLocation")}
-            mapClassName="h-52"
-            value={pin}
-            onChange={setPin}
-            onAddress={({ city, address }) => {
-              if (city && cityRef.current) cityRef.current.value = city
-              if (address && addressRef.current) addressRef.current.value = address
-            }}
-          />
           <label className="block">
-            <span className="label">{t("account.city")}</span>
-            <input ref={cityRef} name="city" maxLength={120} autoComplete="address-level2" defaultValue={details.city ?? ""} className="field" />
+            <span className="label">{t("checkout.governorate")}</span>
+            <GovernorateSelect name="city" defaultValue={governorate} onChange={setGovernorate} placeholder={t('checkout.cityPick')} searchPlaceholder={t('checkout.citySearch')} emptyText={t('checkout.cityNone')} />
+          </label>
+          <label className="block">
+            <span className="label">{t("checkout.district")}</span>
+            <GovernorateSelect
+              key={governorate || "district"}
+              name="district"
+              options={districtOptions}
+              defaultValue={savedDistrict}
+              placeholder={t("checkout.districtPick")}
+              searchPlaceholder={t("checkout.districtSearch")}
+              emptyText={t("checkout.districtNone")}
+            />
           </label>
           <label className="block">
             <span className="label">{t("account.address")}</span>
-            <AddressSearch
-              inputRef={addressRef}
-              defaultValue={details.address ?? ""}
-              onPick={(place) => {
-                  if (cityRef.current) cityRef.current.value = locale === 'ar' ? place.gov : place.govEn || place.gov
-                  setPin({ lat: place.lat, lng: place.lng })
-                }}
-            />
+            <input name="address" maxLength={500} autoComplete="street-address" defaultValue={details.address ?? ""} className="field" />
           </label>
         </div>
       </div>

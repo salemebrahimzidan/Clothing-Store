@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-
 import { Link } from 'react-router-dom'
 import { MAX_LINE_QUANTITY, useCart } from '../cart'
 import { useCatalog } from '../data/catalog'
+import { useShippingFee } from '../data/shipping'
 import { useTranslation } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { formatCurrency } from '../utils/formatCurrency'
@@ -11,7 +12,8 @@ import { productName } from '../utils/productText'
 export default function Cart() {
   const cart = useCart()
   const { findById } = useCatalog()
-  const { user } = useAuth()
+  const { user, details } = useAuth()
+  const shipping = useShippingFee(details.city, details.district)
   const { t, locale, dir } = useTranslation()
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight
 
@@ -124,11 +126,13 @@ export default function Cart() {
             </div>
             <div className="flex justify-between">
               <dt className="text-muted">{t('cart.shipping')}</dt>
-              <dd className="text-muted">{t('cart.shippingNote')}</dd>
+              <dd className={shipping == null ? 'text-muted' : 'tabular font-medium'}>
+                {shipping == null ? t(details.city ? 'cart.shippingMissing' : 'cart.shippingNote') : formatCurrency(shipping, locale)}
+              </dd>
             </div>
             <div className="flex justify-between border-t border-line pt-3 text-base">
               <dt className="font-semibold">{t('cart.total')}</dt>
-              <dd className="tabular font-bold">{formatCurrency(total, locale)}</dd>
+              <dd className="tabular font-bold">{formatCurrency(total + (shipping ?? 0), locale)}</dd>
             </div>
           </dl>
           {blocked ? (
