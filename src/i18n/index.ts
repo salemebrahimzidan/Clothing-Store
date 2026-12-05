@@ -14,7 +14,6 @@ import en from './locales/en.json'
 export type Locale = 'en' | 'ar'
 
 const dictionaries = { en, ar } as const
-const STORAGE_KEY = 'clothing-store-locale'
 
 type Dictionary = typeof en
 
@@ -59,26 +58,17 @@ function translate(
   )
 }
 
+// The store is Arabic only.
 function readStoredLocale(): Locale {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === 'en' || stored === 'ar') return stored
-  } catch {
-    // ignore
-  }
-  return 'en'
+  return 'ar'
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale())
+  const [locale] = useState<Locale>(() => readStoredLocale())
 
+  // Kept for existing callers; the language never changes.
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next)
-    try {
-      localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // ignore
-    }
+    void next
   }, [])
 
   useEffect(() => {
