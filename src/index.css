@@ -237,6 +237,11 @@ textarea {
     box-shadow: 0 0 0 3px rgb(79 70 229 / 15%);
   }
 
+  .field[type='search']::-webkit-search-cancel-button,
+  .field[type='search']::-webkit-search-decoration {
+    display: none;
+  }
+
   .label {
     display: block;
     margin-bottom: 0.35rem;

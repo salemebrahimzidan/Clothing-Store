@@ -1,5 +1,5 @@
-import { PackageSearch, Search, X } from 'lucide-react'
-import { useMemo } from 'react'
+import { ArrowUpDown, Check, ChevronDown, PackageSearch, Search, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import { useCatalog } from '../data/catalog'
@@ -9,6 +9,128 @@ import { productName } from '../utils/productText'
 
 type Filter = 'All' | ProductCategory | 'Featured'
 type Sort = 'featured' | 'price-asc' | 'price-desc' | 'name'
+
+function fold(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function SortMenu({
+  value,
+  label,
+  options,
+  onChange,
+}: {
+  value: Sort
+  label: string
+  options: { value: Sort; label: string }[]
+  onChange: (value: Sort) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const selected = options.find((option) => option.value === value) ?? options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    return () => document.removeEventListener('pointerdown', onPointer)
+  }, [open])
+
+  function show() {
+    setActive(Math.max(0, options.findIndex((option) => option.value === value)))
+    setOpen(true)
+  }
+
+  function choose(option: (typeof options)[number] | undefined) {
+    if (!option) return
+    onChange(option.value)
+    setOpen(false)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!open) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        show()
+      }
+      return
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((index) => (index + 1) % options.length)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((index) => (index - 1 + options.length) % options.length)
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      choose(options[active])
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative min-w-0 sm:w-52">
+      <button
+        type="button"
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={onKeyDown}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={`${label}: ${selected.label}`}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        className={`flex h-11 w-full items-center gap-2 rounded-xl border bg-white ps-3 pe-2.5 text-sm whitespace-nowrap transition-colors ${
+          open ? 'border-accent ring-3 ring-accent/15' : 'border-line-strong hover:bg-canvas'
+        }`}
+      >
+        <ArrowUpDown size={15} className="shrink-0 text-subtle" />
+        <span className="flex-1 truncate text-start font-medium text-ink">{selected.label}</span>
+        <ChevronDown size={15} className={`shrink-0 text-subtle transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          className="absolute start-0 top-full z-30 mt-1.5 min-w-full overflow-hidden rounded-xl border border-line bg-white p-1 shadow-[0_16px_40px_-20px_rgb(15_23_42/35%)]"
+          style={{ animation: 'fade-in 0.12s both' }}
+        >
+          {options.map((option, index) => {
+            const isSelected = option.value === selected.value
+            return (
+              <li
+                key={option.value}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={isSelected}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(option)}
+                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
+                  index === active ? 'bg-sand text-ink' : 'text-ink-2'
+                } ${isSelected ? 'font-semibold text-accent' : ''}`}
+              >
+                <span className="flex-1">{option.label}</span>
+                <Check size={15} className={isSelected ? 'text-accent' : 'invisible'} />
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
 
 const filters: Filter[] = ['All', 'Women', 'Men', 'Featured']
 const sorts: Sort[] = ['featured', 'price-asc', 'price-desc', 'name']
@@ -58,17 +180,18 @@ export default function Products() {
   )
 
   const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
+    const words = fold(query).split(' ').filter(Boolean)
     const list = products.filter((product) => {
       if (featuredOnly && !product.featured) return false
       if (category && product.category !== category) return false
       if (inStockOnly && product.soldOut) return false
-      if (!needle) return true
-      return (
-        product.name.toLowerCase().includes(needle) ||
-        productName(product, locale, t).toLowerCase().includes(needle) ||
-        (product.nameAr ?? '').includes(needle)
+      if (words.length === 0) return true
+      const haystack = fold(
+        [product.name, product.nameAr, product.description, product.descriptionAr, ...product.colors.map((color) => color.name)]
+          .filter(Boolean)
+          .join(' '),
       )
+      return words.every((word) => haystack.includes(word))
     })
     const byName = (a: (typeof list)[number], b: (typeof list)[number]) =>
       productName(a, locale, t).localeCompare(productName(b, locale, t), locale)
@@ -97,8 +220,8 @@ export default function Products() {
 
       <section className="container-x py-8">
         {/* Toolbar */}
-        <div className="card mb-6 flex flex-col gap-3 p-3 lg:flex-row lg:items-center">
-          <div className="segmented scrollbar-none max-w-full overflow-x-auto" role="group" aria-label={t('home.filterLabel')}>
+        <div className="card mb-6 flex flex-col gap-3 p-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="segmented scrollbar-none w-fit max-w-full self-start overflow-x-auto" role="group" aria-label={t('home.filterLabel')}>
             {filters.map((filter) => (
               <button key={filter} type="button" aria-pressed={active === filter} onClick={() => applyFilter(filter)}>
                 {label(filter)} <span className="count-pill">{counts[filter]}</span>
@@ -106,8 +229,8 @@ export default function Products() {
             ))}
           </div>
 
-          <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
-            <label className="relative min-w-48 flex-1 lg:max-w-72">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label className="relative block min-w-0 sm:w-80">
               <span className="sr-only">{t('shop.searchPlaceholder')}</span>
               <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-subtle" />
               <input
@@ -115,34 +238,46 @@ export default function Products() {
                 value={query}
                 onChange={(event) => update({ q: event.target.value || null })}
                 placeholder={t('shop.searchPlaceholder')}
-                className="field !min-h-10 ps-9"
+                className="field !h-11 !min-h-11 ps-9 pe-9"
               />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => update({ q: null })}
+                  aria-label={t('shop.clearSearch')}
+                  className="absolute end-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-sand hover:text-ink"
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
             </label>
 
-            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line-strong bg-white px-3 text-sm font-medium text-ink-2 hover:bg-canvas">
-              <input
-                type="checkbox"
-                checked={inStockOnly}
-                onChange={(event) => update({ stock: event.target.checked ? '1' : null })}
-                className="size-4 accent-[var(--color-accent)]"
-              />
-              {t('shop.inStockOnly')}
-            </label>
-
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sr-only">{t('shop.sort')}</span>
-              <select
-                value={sort}
-                onChange={(event) => update({ sort: event.target.value === 'featured' ? null : event.target.value })}
-                className="field !min-h-10 !w-auto cursor-pointer pe-8"
+            <button
+              type="button"
+              aria-pressed={inStockOnly}
+              onClick={() => update({ stock: inStockOnly ? null : '1' })}
+              className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors ${
+                inStockOnly
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-line-strong bg-white text-ink-2 hover:bg-canvas'
+              }`}
+            >
+              <span
+                className={`grid size-4 place-items-center rounded-[5px] border ${
+                  inStockOnly ? 'border-accent bg-accent text-white' : 'border-line-strong bg-white'
+                }`}
               >
-                {sorts.map((option) => (
-                  <option key={option} value={option}>
-                    {t(sortKey[option])}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {inStockOnly ? <Check size={11} strokeWidth={3} /> : null}
+              </span>
+              {t('shop.inStockOnly')}
+            </button>
+
+            <SortMenu
+              value={sort}
+              label={t('shop.sort')}
+              options={sorts.map((option) => ({ value: option, label: t(sortKey[option]) }))}
+              onChange={(next) => update({ sort: next === 'featured' ? null : next })}
+            />
           </div>
         </div>
 
