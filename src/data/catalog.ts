@@ -1,15 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Product, ProductCategory, ProductColor } from '../types/product'
-import { products as fallbackProducts } from './products'
 
-// Products come from the shared Supabase catalog managed in the admin panel.
-// Until that catalog is reachable and has active products, the bundled list
-// keeps the store working exactly as before.
+// Products come only from the shared Supabase catalog managed in the admin panel.
 
 type CatalogState = {
   products: Product[]
   source: 'local' | 'database'
+  ready: boolean
 }
 
 type ProductRow = {
@@ -28,7 +26,7 @@ type ProductRow = {
 }
 
 const listeners = new Set<() => void>()
-let state: CatalogState = { products: fallbackProducts, source: 'local' }
+let state: CatalogState = { products: [], source: 'database', ready: false }
 let started = false
 
 function emit(next: CatalogState) {
@@ -94,9 +92,8 @@ async function load() {
       supabase.rpc('list_catalog_availability'),
     ])
 
-    // Keep the bundled catalog only while the database is unreachable.
-    // Once it answers, it is the source of truth, even if the admin has
-    // hidden every product.
+    // The database is the only catalog. A failed request leaves the last
+    // successful list in place, which starts empty.
     if (error || !data) return
     const stockById = new Map<string, Availability>()
     if (!availability.error && Array.isArray(availability.data)) {
@@ -105,6 +102,7 @@ async function load() {
     emit({
       products: (data as ProductRow[]).map((row) => toProduct(row, stockById.get(row.id))),
       source: 'database',
+      ready: true,
     })
   } catch {
     // Network or schema not ready: keep what we have.
@@ -159,6 +157,7 @@ export function useCatalog() {
     products: current.products,
     featured,
     source: current.source,
+    ready: current.ready,
     findById: (id: string) =>
       current.products.find(
         (product) => product.id === id || product.dbId === id,

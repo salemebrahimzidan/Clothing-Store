@@ -9,9 +9,6 @@ import type { Product, ProductCategory } from '../types/product'
 import { formatCurrency } from '../utils/formatCurrency'
 import { productName } from '../utils/productText'
 
-const HERO_IMAGE =
-  'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=80'
-
 type FeaturedFilter = 'all' | ProductCategory
 
 function homeProducts(products: Product[], limit = 8): Product[] {
@@ -21,7 +18,7 @@ function homeProducts(products: Product[], limit = 8): Product[] {
 }
 
 function categoryImage(products: Product[], category: ProductCategory) {
-  return products.find((product) => product.category === category)?.image ?? products[0]?.image ?? HERO_IMAGE
+  return products.find((product) => product.category === category && product.image)?.image
 }
 
 export default function Home() {
@@ -44,7 +41,8 @@ export default function Home() {
   ]
   const visible = filter === 'all' ? picks : picks.filter((product) => product.category === filter)
   const spotlight = products.find((product) => product.featured && !product.soldOut) ?? products.find((p) => !p.soldOut)
-  const offerImage = featured[0]?.image ?? products[0]?.image ?? HERO_IMAGE
+  const offerImage = featured.find((product) => product.image)?.image
+  const heroImage = spotlight?.image || products.find((product) => product.image)?.image
 
   useEffect(() => {
     if (!hash) return
@@ -55,7 +53,7 @@ export default function Home() {
     { id: 'Women', label: t('categories.Women'), to: '/products?category=Women', image: categoryImage(products, 'Women'), count: products.filter((p) => p.category === 'Women').length },
     { id: 'Men', label: t('categories.Men'), to: '/products?category=Men', image: categoryImage(products, 'Men'), count: products.filter((p) => p.category === 'Men').length },
     { id: 'Offers', label: t('categories.Offers'), to: '/products?featured=1', image: offerImage, count: featured.length },
-  ]
+  ].filter((category) => category.count > 0)
 
   const features = [
     { id: 'live', icon: Box },
@@ -72,7 +70,7 @@ export default function Home() {
           className="pointer-events-none absolute -top-40 start-1/2 size-[560px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl"
           aria-hidden
         />
-        <div className="container-x relative grid items-center gap-12 py-14 md:py-20 lg:grid-cols-[1.05fr_1fr]">
+        <div className={`container-x relative grid items-center gap-12 py-14 md:py-20 ${heroImage ? 'lg:grid-cols-[1.05fr_1fr]' : ''}`}>
           <div className="animate-in">
             <span className="eyebrow">
               <Sparkles size={13} /> {t('hero.eyebrow')}
@@ -112,9 +110,9 @@ export default function Home() {
             </dl>
           </div>
 
-          <div className="relative animate-in [animation-delay:120ms]">
+          {heroImage ? <div className="relative animate-in [animation-delay:120ms]">
             <div className="overflow-hidden rounded-[28px] border border-line bg-sand shadow-[var(--shadow-lift)]">
-              <img onError={hideBroken} src={HERO_IMAGE} alt={t('hero.imageAlt')} className="aspect-[5/4] w-full object-cover lg:aspect-[4/5]" />
+              <img onError={hideBroken} src={heroImage} alt={t('hero.imageAlt')} className="aspect-[5/4] w-full object-cover lg:aspect-[4/5]" />
             </div>
             {spotlight ? (
               <Link
@@ -131,7 +129,7 @@ export default function Home() {
                 </div>
               </Link>
             ) : null}
-          </div>
+          </div> : null}
         </div>
       </section>
 
@@ -153,6 +151,7 @@ export default function Home() {
       </section>
 
       {/* Categories */}
+      {categories.length > 0 ? (
       <section id="categories" className="container-x scroll-mt-24 pb-14">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
@@ -166,7 +165,7 @@ export default function Home() {
         <div className="grid gap-4 sm:grid-cols-3">
           {categories.map((category) => (
             <Link key={category.id} to={category.to} className="cat-tile group">
-              <img onError={hideBroken} src={category.image} alt="" loading="lazy" />
+              {category.image ? <img onError={hideBroken} src={category.image} alt="" loading="lazy" /> : null}
               <div className="cat-tile__body">
                 <div>
                   <p className="text-xl font-bold">{category.label}</p>
@@ -180,6 +179,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      ) : null}
 
       {/* Featured products */}
       <section id="featured" className="scroll-mt-24 border-y border-line bg-white" aria-labelledby="featured-title">
@@ -232,10 +232,12 @@ export default function Home() {
               {t('home.offerCta')} <Arrow size={16} />
             </Link>
           </div>
-          <div className="relative hidden md:block">
-            <img onError={hideBroken} src={offerImage} alt="" className="absolute inset-0 size-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-l from-transparent to-indigo-600 rtl:bg-gradient-to-r" />
-          </div>
+          {offerImage ? (
+            <div className="relative hidden md:block">
+              <img onError={hideBroken} src={offerImage} alt="" className="absolute inset-0 size-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-l from-transparent to-indigo-600 rtl:bg-gradient-to-r" />
+            </div>
+          ) : null}
         </div>
       </section>
     </div>

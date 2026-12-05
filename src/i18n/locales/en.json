@@ -107,7 +107,8 @@
     "title": "Categories",
     "body": "Pick a category to see its pieces, then choose size and color and order directly.",
     "items": "{{count}} items",
-    "browse": "Browse"
+    "browse": "Browse",
+    "empty": "No categories have products right now."
   },
   "categories": {
     "Women": "Women",

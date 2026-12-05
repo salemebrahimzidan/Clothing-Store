@@ -5,7 +5,6 @@ import { useCart } from '../cart'
 import { useTranslation } from '../i18n'
 import { useAuth } from '../lib/auth'
 import AccountDrawer from './AccountDrawer'
-import LanguageSwitcher from './LanguageSwitcher'
 
 export default function Navbar() {
   const { t } = useTranslation()
@@ -108,7 +107,6 @@ export default function Navbar() {
 
         <div className="ms-auto flex items-center gap-2">
           {searchBox('hidden w-64 lg:block')}
-          <LanguageSwitcher />
           <button
             type="button"
             onClick={() => setAccountOpen(true)}
