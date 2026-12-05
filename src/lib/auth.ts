@@ -11,6 +11,7 @@ export type CustomerDetails = {
   phone?: string
   phone2?: string
   city?: string
+  district?: string
   address?: string
   lat?: number
   lng?: number
