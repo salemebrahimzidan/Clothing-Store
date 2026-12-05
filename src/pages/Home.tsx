@@ -9,6 +9,10 @@ import type { Product, ProductCategory } from '../types/product'
 import { formatCurrency } from '../utils/formatCurrency'
 import { productName } from '../utils/productText'
 
+// The store's main photo: always shown at the top, whatever products exist.
+const HERO_IMAGE =
+  'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1400&q=80'
+
 type FeaturedFilter = 'all' | ProductCategory
 
 function homeProducts(products: Product[], limit = 8): Product[] {
@@ -42,7 +46,7 @@ export default function Home() {
   const visible = filter === 'all' ? picks : picks.filter((product) => product.category === filter)
   const spotlight = products.find((product) => product.featured && !product.soldOut) ?? products.find((p) => !p.soldOut)
   const offerImage = featured.find((product) => product.image)?.image
-  const heroImage = spotlight?.image || products.find((product) => product.image)?.image
+  const heroImage = HERO_IMAGE
 
   useEffect(() => {
     if (!hash) return
