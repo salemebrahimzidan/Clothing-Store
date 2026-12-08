@@ -25,7 +25,7 @@ function addressFrom(details: CustomerDetails): AddressFields {
   }
 }
 
-function DeliveryAddress({ details, onPlace }: { details: CustomerDetails; onPlace: (city: string, district: string) => void }) {
+function DeliveryAddress({ details, onPlace, persist }: { details: CustomerDetails; onPlace: (city: string, district: string) => void; persist: boolean }) {
   const { t } = useTranslation()
   const initial = addressFrom(details)
   const [committed, setCommitted] = useState(initial)
@@ -164,7 +164,7 @@ function DeliveryAddress({ details, onPlace }: { details: CustomerDetails; onPla
           className="field"
         />
       </label>
-      {dirty || saveError ? (
+      {persist && (dirty || saveError) ? (
         <div className="flex flex-wrap items-center justify-end gap-3">
           {saveError ? (
             <p role="alert" className="text-sm text-danger">
@@ -208,9 +208,10 @@ export default function Checkout() {
     setShipPlace((current) => (current.city === city && current.district === district ? current : { city, district }))
   }, [])
   const shipping = useShippingFee(shipPlace.city, shipPlace.district)
-  // Name and phone come from the account; inputs show only when missing or being changed.
-  const hasContact = Boolean(details.full_name?.trim() && details.phone?.trim())
-  const showContactInputs = editContact || !hasContact
+  // A signed-in customer can reuse the name and phone saved on the account.
+  // A guest types them on this order; an account is not required.
+  const hasContact = Boolean(user && details.full_name?.trim() && details.phone?.trim())
+  const showContactInputs = !user || editContact || !hasContact
 
   if (orderId) {
     return (
@@ -222,10 +223,12 @@ export default function Checkout() {
           <h1 className="mt-5 text-2xl font-bold">{t('checkout.successTitle')}</h1>
           <p className="mt-2 text-muted">{t('checkout.successBody', { id: orderId })}</p>
           <div className="mt-7 flex flex-wrap justify-center gap-2">
-            <Link to="/account" className="btn btn-primary">
-              {t('checkout.viewOrders')}
-            </Link>
-            <Link to="/products" className="btn btn-ghost">
+            {user ? (
+              <Link to="/account" className="btn btn-primary">
+                {t('checkout.viewOrders')}
+              </Link>
+            ) : null}
+            <Link to="/products" className={user ? 'btn btn-ghost' : 'btn btn-primary'}>
               {t('checkout.backToShop')}
             </Link>
           </div>
@@ -234,7 +237,6 @@ export default function Checkout() {
     )
   }
 
-  // Orders need a customer account: guests are sent to sign in first.
   if (!ready) {
     return (
       <div className="grid place-items-center py-32 text-muted">
@@ -242,7 +244,6 @@ export default function Checkout() {
       </div>
     )
   }
-  if (!user) return <Navigate to="/account/login?next=/checkout" replace />
   if (cart.items.length === 0) return <Navigate to="/cart" replace />
 
   const lines = cart.items.map((item) => {
@@ -299,7 +300,7 @@ export default function Checkout() {
       setError(t(known ? `order.errors.${known}` : 'order.errors.generic'))
       return
     }
-    if (form.get('remember')) {
+    if (user && form.get('remember')) {
       await saveDetails({ full_name: field('name'), phone: field('phone'), phone2: field('phone2'), city: field('city'), district: field('district'), address: field('address') })
     }
     setSubmitting(false)
@@ -314,10 +315,11 @@ export default function Checkout() {
       <h1 className="mb-6 text-3xl font-extrabold tracking-tight">{t('checkout.title')}</h1>
 
       {/* Remount once the account loads so its saved details fill the form. */}
-      <form key={user.id} onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
+      <form key={user?.id ?? 'guest'} onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
         <div className="space-y-6">
           <fieldset className="card p-3">
             <legend className="sr-only">{t('checkout.contact')}</legend>
+            {!user ? <p className="mb-2.5 rounded-lg bg-canvas px-2.5 py-2 text-xs text-muted">{t('checkout.guestNote')}</p> : null}
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold leading-none">{t('checkout.contact')}</h2>
               {hasContact && !showContactInputs ? (
@@ -337,7 +339,7 @@ export default function Checkout() {
 
             {showContactInputs ? (
               <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                {!hasContact ? <p className="rounded-lg bg-accent-soft px-2.5 py-2 text-xs text-accent sm:col-span-2">{t('checkout.missingContact')}</p> : null}
+                {user && !hasContact ? <p className="rounded-lg bg-accent-soft px-2.5 py-2 text-xs text-accent sm:col-span-2">{t('checkout.missingContact')}</p> : null}
                 <label className="block">
                   <span className="label mb-1 text-xs">{t('checkout.fullName')}</span>
                   <input required name="name" maxLength={200} autoComplete="name" defaultValue={details.full_name ?? ''} className="field min-h-9 py-1.5" />
@@ -364,7 +366,7 @@ export default function Checkout() {
                     <span className="text-subtle" aria-hidden>·</span>
                     <span className="inline-flex min-w-0 items-center gap-1">
                       <Mail size={12} className="shrink-0 text-subtle" />
-                      <span className="truncate" dir="ltr">{user.email}</span>
+                      <span className="truncate" dir="ltr">{user?.email}</span>
                     </span>
                   </p>
                 </div>
@@ -392,15 +394,17 @@ export default function Checkout() {
           <fieldset className="card space-y-4 p-5 md:p-6">
             <legend className="sr-only">{t('checkout.delivery')}</legend>
             <h2 className="font-semibold">{t('checkout.delivery')}</h2>
-            <DeliveryAddress details={details} onPlace={onPlace} />
+            <DeliveryAddress details={details} onPlace={onPlace} persist={Boolean(user)} />
             <label className="block">
               <span className="label">{t('checkout.notes')}</span>
               <textarea name="notes" rows={2} maxLength={2000} className="field" />
             </label>
-            <label className="flex items-center gap-2 text-sm text-ink-2">
-              <input type="checkbox" name="remember" defaultChecked className="size-4 accent-[var(--color-accent)]" />
-              {t('checkout.saveDetails')}
-            </label>
+            {user ? (
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" name="remember" defaultChecked className="size-4 accent-[var(--color-accent)]" />
+                {t('checkout.saveDetails')}
+              </label>
+            ) : null}
           </fieldset>
         </div>
 

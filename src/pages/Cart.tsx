@@ -12,7 +12,7 @@ import { productName } from '../utils/productText'
 export default function Cart() {
   const cart = useCart()
   const { findById } = useCatalog()
-  const { user, details } = useAuth()
+  const { details } = useAuth()
   const shipping = useShippingFee(details.city, details.district)
   const { t, locale, dir } = useTranslation()
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight
@@ -140,13 +140,11 @@ export default function Cart() {
               {t('cart.checkout')}
             </button>
           ) : (
-            <Link to={user ? '/checkout' : '/account/login?next=/checkout'} className="btn btn-primary mt-5 h-12 w-full">
-              {user ? t('cart.checkout') : t('cart.signInToCheckout')} <Arrow size={16} />
+            <Link to="/checkout" className="btn btn-primary mt-5 h-12 w-full">
+              {t('cart.checkout')} <Arrow size={16} />
             </Link>
           )}
-          <p className="mt-3 text-center text-xs text-muted">
-            {user ? t('checkout.payOnDelivery') : t('cart.accountRequired')}
-          </p>
+          <p className="mt-3 text-center text-xs text-muted">{t('checkout.payOnDelivery')}</p>
         </aside>
       </div>
     </section>

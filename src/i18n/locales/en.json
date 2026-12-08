@@ -207,6 +207,7 @@
     "change": "Change",
     "done": "Done",
     "missingContact": "Add your name and phone once; we save them to your account for next time.",
+    "guestNote": "An account is not required. Add your name and phone to place the order.",
     "mapLabel": "Delivery location on the map",
     "useMyLocation": "My location",
     "mapHint": "Tap the map to set your location, or use My location.",
