@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { formatCurrency } from '../utils/formatCurrency'
+import { orderCode } from '../utils/orderCode'
 import { hideBroken } from '../utils/image'
 
 type OrderRow = {
@@ -102,7 +103,7 @@ export default function Account() {
                   <li key={order.id} className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold">{t('account.orderNo', { id: order.id.slice(0, 8).toUpperCase() })}</p>
+                        <p className="font-semibold">{t('account.orderNo', { id: orderCode(order.id) })}</p>
                         <p className="mt-0.5 text-sm text-muted">
                           {dateFormat.format(new Date(order.created_at))} · {t('account.items', { count })}
                         </p>

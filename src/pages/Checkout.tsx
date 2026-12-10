@@ -1,6 +1,6 @@
-import { Banknote, Check, CheckCircle2, Loader2, Mail, PackageCheck, Pencil, Phone, PhoneCall, ShieldCheck } from 'lucide-react'
+import { Banknote, Check, CheckCircle2, Copy, Loader2, Mail, PackageCheck, Pencil, Phone, PhoneCall, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import GovernorateSelect, { matchGovernorate } from '../components/GovernorateSelect'
 import { useCart } from '../cart'
 import { refreshCatalog, useCatalog } from '../data/catalog'
@@ -10,6 +10,8 @@ import { useTranslation } from '../i18n'
 import { saveDetails, useAuth, type CustomerDetails } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { formatCurrency } from '../utils/formatCurrency'
+import { orderCode, rememberOrder } from '../utils/orderCode'
+import { createWhatsAppOrderUrl } from '../utils/whatsapp'
 import { hideBroken } from '../utils/image'
 import { productName } from '../utils/productText'
 
@@ -36,6 +38,14 @@ function DeliveryAddress({ details, onPlace, persist }: { details: CustomerDetai
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const pendingSave = useRef<string | null>(null)
+
+  function placeLine(city: string, center: string) {
+    return [center.trim(), city.trim()].filter(Boolean).join('، ')
+  }
+
+  function applyPlace(city: string, center: string) {
+    setAddress(placeLine(city, center))
+  }
 
   useEffect(() => {
     const incoming = addressFrom(details)
@@ -69,8 +79,10 @@ function DeliveryAddress({ details, onPlace, persist }: { details: CustomerDetai
   function onGovernorate(value: string) {
     setSaveError(false)
     if (value === governorate) return
+    const nextDistrict = value === committed.city ? committed.district : ''
     setGovernorate(value)
-    setDistrict(value === committed.city ? committed.district : '')
+    setDistrict(nextDistrict)
+    applyPlace(value, nextDistrict)
   }
 
   async function saveAddress() {
@@ -142,6 +154,7 @@ function DeliveryAddress({ details, onPlace, persist }: { details: CustomerDetai
             onChange={(value) => {
               setDistrict(value)
               setSaveError(false)
+              applyPlace(governorate, value)
             }}
             placeholder={t('checkout.districtPick')}
             searchPlaceholder={t('checkout.districtSearch')}
@@ -196,9 +209,18 @@ export default function Checkout() {
   const { findById } = useCatalog()
   const { ready, user, details } = useAuth()
   const { t, locale } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  // The cart clears in the same moment the order is saved. That update can
+  // paint before the address bar has the order number, and the empty-cart
+  // redirect would hide it. The ref is already set, so the number stays.
+  const heldOrder = useRef(params.get('order') ?? '')
+  const placedOrder = params.get('order') || heldOrder.current
+  useEffect(() => {
+    if (placedOrder) rememberOrder(placedOrder)
+  }, [placedOrder])
+  const [copied, setCopied] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [orderId, setOrderId] = useState('')
   const [editContact, setEditContact] = useState(false)
   const [shipPlace, setShipPlace] = useState(() => ({
     city: matchGovernorate(details.city),
@@ -213,7 +235,16 @@ export default function Checkout() {
   const hasContact = Boolean(user && details.full_name?.trim() && details.phone?.trim())
   const showContactInputs = !user || editContact || !hasContact
 
-  if (orderId) {
+  if (!ready) {
+    return (
+      <div className="grid place-items-center py-32 text-muted">
+        <Loader2 className="animate-spin" />
+      </div>
+    )
+  }
+
+  if (placedOrder) {
+    const reviewUrl = createWhatsAppOrderUrl(t('checkout.reviewMessage', { id: placedOrder }))
     return (
       <section className="container-x py-16">
         <div className="card mx-auto max-w-lg p-8 text-center" style={{ animation: 'rise-in 0.4s both' }}>
@@ -221,14 +252,34 @@ export default function Checkout() {
             <CheckCircle2 size={32} />
           </span>
           <h1 className="mt-5 text-2xl font-bold">{t('checkout.successTitle')}</h1>
-          <p className="mt-2 text-muted">{t('checkout.successBody', { id: orderId })}</p>
+          <p className="mt-2 text-muted">{t('checkout.successBody')}</p>
+          <p className="mt-6 text-xs font-semibold tracking-wide text-muted">{t('checkout.orderCodeLabel')}</p>
+          <p className="mt-1 font-mono text-3xl font-bold tracking-[0.18em] text-ink" dir="ltr">{placedOrder}</p>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm mx-auto mt-3"
+            onClick={() => {
+              void navigator.clipboard.writeText(placedOrder).then(() => {
+                setCopied(true)
+                window.setTimeout(() => setCopied(false), 2000)
+              })
+            }}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? t('checkout.copiedOrder') : t('checkout.copyOrder')}
+          </button>
+          {!user ? <p className="mt-4 text-sm text-muted">{t('checkout.guestKeep')}</p> : null}
           <div className="mt-7 flex flex-wrap justify-center gap-2">
-            {user ? (
+            {!user ? (
+              <a href={reviewUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
+                {t('checkout.reviewOrder')}
+              </a>
+            ) : (
               <Link to="/account" className="btn btn-primary">
                 {t('checkout.viewOrders')}
               </Link>
-            ) : null}
-            <Link to="/products" className={user ? 'btn btn-ghost' : 'btn btn-primary'}>
+            )}
+            <Link to="/products" className="btn btn-ghost">
               {t('checkout.backToShop')}
             </Link>
           </div>
@@ -237,13 +288,6 @@ export default function Checkout() {
     )
   }
 
-  if (!ready) {
-    return (
-      <div className="grid place-items-center py-32 text-muted">
-        <Loader2 className="animate-spin" />
-      </div>
-    )
-  }
   if (cart.items.length === 0) return <Navigate to="/cart" replace />
 
   const lines = cart.items.map((item) => {
@@ -268,7 +312,9 @@ export default function Checkout() {
       p_customer_name: field('name'),
       p_email: user?.email ?? null,
       p_phone: field('phone'),
-      p_address: [field('district'), field('address')].filter(Boolean).join('، '),
+      p_address: field('address').startsWith(field('district')) && field('district')
+        ? field('address')
+        : [field('district'), field('address')].filter(Boolean).join('، '),
       p_city: field('city'),
       p_items: lines.map((line) => ({
         product_id: line.product.dbId,
@@ -303,10 +349,18 @@ export default function Checkout() {
     if (user && form.get('remember')) {
       await saveDetails({ full_name: field('name'), phone: field('phone'), phone2: field('phone2'), city: field('city'), district: field('district'), address: field('address') })
     }
+    const code = orderCode(typeof data === 'string' ? data : '')
+    if (!code) {
+      setSubmitting(false)
+      setError(t('order.errors.generic'))
+      return
+    }
+    heldOrder.current = code
+    rememberOrder(code)
+    setParams({ order: code }, { replace: true })
     setSubmitting(false)
     cart.clear()
     refreshCatalog()
-    setOrderId(String(data).slice(0, 8).toUpperCase())
     window.scrollTo({ top: 0 })
   }
 
