@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Copy, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MAX_LINE_QUANTITY, useCart } from '../cart'
 import { useCatalog } from '../data/catalog'
@@ -6,6 +7,8 @@ import { useShippingFee } from '../data/shipping'
 import { useTranslation } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { formatCurrency } from '../utils/formatCurrency'
+import { rememberedOrder } from '../utils/orderCode'
+import { createWhatsAppOrderUrl } from '../utils/whatsapp'
 import { hideBroken } from '../utils/image'
 import { productName } from '../utils/productText'
 
@@ -16,6 +19,8 @@ export default function Cart() {
   const shipping = useShippingFee(details.city, details.district)
   const { t, locale, dir } = useTranslation()
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight
+  const savedOrder = rememberedOrder()
+  const [copied, setCopied] = useState(false)
 
   // Show the live catalog price and stock, not the copy saved in the cart.
   const lines = cart.items.map((item) => {
@@ -35,7 +40,30 @@ export default function Cart() {
           </span>
           <h1 className="mt-5 text-xl font-bold">{t('cart.emptyTitle')}</h1>
           <p className="mt-1 text-sm text-muted">{t('cart.emptyBody')}</p>
-          <Link to="/products" className="btn btn-primary mt-6">
+          {savedOrder ? (
+            <div className="mt-6 w-full rounded-2xl bg-canvas px-4 py-4">
+              <p className="text-xs font-semibold text-muted">{t('checkout.orderCodeLabel')}</p>
+              <p className="mt-1 font-mono text-2xl font-bold tracking-[0.18em] text-ink" dir="ltr">{savedOrder}</p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm mx-auto mt-3"
+                onClick={() => {
+                  void navigator.clipboard.writeText(savedOrder).then(() => {
+                    setCopied(true)
+                    window.setTimeout(() => setCopied(false), 2000)
+                  })
+                }}
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied ? t('checkout.copiedOrder') : t('checkout.copyOrder')}
+              </button>
+              <p className="mt-3 text-sm text-muted">{t('checkout.guestKeep')}</p>
+              <a href={createWhatsAppOrderUrl(t('checkout.reviewMessage', { id: savedOrder }))} target="_blank" rel="noreferrer" className="btn btn-primary mt-4">
+                {t('checkout.reviewOrder')}
+              </a>
+            </div>
+          ) : null}
+          <Link to="/products" className={savedOrder ? 'btn btn-ghost mt-4' : 'btn btn-primary mt-6'}>
             {t('cart.continueShopping')}
           </Link>
         </div>
